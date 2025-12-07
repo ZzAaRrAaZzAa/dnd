@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Characters\Schemas;
 
+use App\Models\Skill;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -9,6 +10,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
+use Illuminate\Validation\Rule;
 
 class CharacterForm
 {
@@ -25,23 +27,12 @@ class CharacterForm
                                     ->required()
                                     ->maxLength(255),
                                 
-                                Select::make('class')
+                                Select::make('class_id')
                                     ->label('Класс')
-                                    ->options([
-                                        'Barbarian' => 'Варвар',
-                                        'Bard' => 'Бард',
-                                        'Cleric' => 'Жрец',
-                                        'Druid' => 'Друид',
-                                        'Fighter' => 'Воин',
-                                        'Monk' => 'Монах',
-                                        'Paladin' => 'Паладин',
-                                        'Ranger' => 'Следопыт',
-                                        'Rogue' => 'Плут',
-                                        'Sorcerer' => 'Чародей',
-                                        'Warlock' => 'Колдун',
-                                        'Wizard' => 'Волшебник',
-                                    ])
+                                    ->relationship('dndClass', 'name')
                                     ->required()
+                                    ->searchable()
+                                    ->preload()
                                     ->native(false),
                                 
                                 TextInput::make('level')
@@ -69,7 +60,7 @@ class CharacterForm
                         
                         Tab::make('Характеристики')
                             ->schema([
-                                TextInput::make('strength')
+                                TextInput::make('param.strength')
                                     ->label('Сила (STR)')
                                     ->required()
                                     ->numeric()
@@ -77,7 +68,7 @@ class CharacterForm
                                     ->maxValue(20)
                                     ->default(10),
                                 
-                                TextInput::make('dexterity')
+                                TextInput::make('param.dexterity')
                                     ->label('Ловкость (DEX)')
                                     ->required()
                                     ->numeric()
@@ -85,7 +76,7 @@ class CharacterForm
                                     ->maxValue(20)
                                     ->default(10),
                                 
-                                TextInput::make('constitution')
+                                TextInput::make('param.constitution')
                                     ->label('Телосложение (CON)')
                                     ->required()
                                     ->numeric()
@@ -93,7 +84,7 @@ class CharacterForm
                                     ->maxValue(20)
                                     ->default(10),
                                 
-                                TextInput::make('intelligence')
+                                TextInput::make('param.intelligence')
                                     ->label('Интеллект (INT)')
                                     ->required()
                                     ->numeric()
@@ -101,7 +92,7 @@ class CharacterForm
                                     ->maxValue(20)
                                     ->default(10),
                                 
-                                TextInput::make('wisdom')
+                                TextInput::make('param.wisdom')
                                     ->label('Мудрость (WIS)')
                                     ->required()
                                     ->numeric()
@@ -109,7 +100,7 @@ class CharacterForm
                                     ->maxValue(20)
                                     ->default(10),
                                 
-                                TextInput::make('charisma')
+                                TextInput::make('param.charisma')
                                     ->label('Харизма (CHA)')
                                     ->required()
                                     ->numeric()
@@ -121,10 +112,10 @@ class CharacterForm
                         
                         Tab::make('Игровые параметры')
                             ->schema([
-                                Toggle::make('inspiration')
+                                Toggle::make('param.inspiration')
                                     ->label('Вдохновение'),
                                 
-                                TextInput::make('proficiency_bonus')
+                                TextInput::make('param.proficiency_bonus')
                                     ->label('Бонус мастерства')
                                     ->required()
                                     ->numeric()
@@ -132,14 +123,14 @@ class CharacterForm
                                     ->maxValue(6)
                                     ->default(2),
                                 
-                                TextInput::make('passive_wisdom')
+                                TextInput::make('param.passive_wisdom')
                                     ->label('Пассивная мудрость')
                                     ->required()
                                     ->numeric()
                                     ->minValue(1)
                                     ->maxValue(20),
                                 
-                                TextInput::make('armor_class')
+                                TextInput::make('param.armor_class')
                                     ->label('Класс брони')
                                     ->required()
                                     ->numeric()
@@ -147,30 +138,18 @@ class CharacterForm
                                     ->maxValue(30)
                                     ->default(10),
                                 
-                                TextInput::make('initiative')
+                                TextInput::make('param.initiative')
                                     ->label('Инициатива')
                                     ->required()
                                     ->numeric()
                                     ->default(0),
                                 
-                                TextInput::make('speed')
+                                TextInput::make('param.speed')
                                     ->label('Скорость')
                                     ->required()
                                     ->numeric()
                                     ->suffix('фт')
                                     ->default(30),
-                                
-                                Select::make('hit_dice')
-                                    ->label('Кости здоровья')
-                                    ->options([
-                                        'd12' => 'D12',
-                                        'd10' => 'D10',
-                                        'd8' => 'D8',
-                                        'd6' => 'D6',
-                                    ])
-                                    ->required()
-                                    ->default('d8')
-                                    ->native(false),
                             ])
                             ->columns(3),
                         
@@ -197,6 +176,43 @@ class CharacterForm
                                     ->default(0),
                             ])
                             ->columns(3),
+                        
+                        Tab::make('Навычки')
+                            ->schema([
+                                Select::make('skills')
+                                    ->label('Навычки')
+                                    ->relationship('skills', 'name')
+                                    ->multiple()
+                                    ->searchable()
+                                    ->preload()
+                                    ->native(false)
+                                    ->rules([
+                                        function () {
+                                            return function (string $attribute, $value, \Closure $fail) {
+                                                if (!is_array($value) || count($value) <= 1) {
+                                                    return;
+                                                }
+                                                
+                                                $skills = Skill::whereIn('id', $value)->get(['id', 'name', 'param']);
+                                                $params = [];
+                                                $duplicateSkills = [];
+                                                
+                                                foreach ($skills as $skill) {
+                                                    if (isset($params[$skill->param])) {
+                                                        $duplicateSkills[] = $skill->name;
+                                                        $duplicateSkills[] = $params[$skill->param];
+                                                    } else {
+                                                        $params[$skill->param] = $skill->name;
+                                                    }
+                                                }
+                                                
+                                                if (!empty($duplicateSkills)) {
+                                                    $fail('Не можна вибрати дві навички з однаковим параметром. Конфліктуючі навички: ' . implode(', ', array_unique($duplicateSkills)));
+                                                }
+                                            };
+                                        },
+                                    ]),
+                            ]),
                     ])
                     ->columnSpanFull(),
             ]);

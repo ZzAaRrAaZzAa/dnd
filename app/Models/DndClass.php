@@ -7,7 +7,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class DndClass extends Model
 {
-     protected $fillable = [
+    public $timestamps = false;
+
+    protected $fillable = [
         'name',
         'hit_dice',
     ];

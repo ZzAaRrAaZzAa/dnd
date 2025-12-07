@@ -21,7 +21,7 @@ return new class extends Migration
             $table->foreign('class_id')->references('id')->on('dnd_classes')->onDelete('set null');
             $table->foreign('param_id')->references('id')->on('character_params')->onDelete('set null');
             // $table->foreign('background_id')->references('id')->on('backgrounds')->onDelete('set null');
-            // $table->foreign('gamer_id')->references('id')->on('users')->onDelete('cascade');
+            $table->foreign('gamer_id')->references('id')->on('users')->onDelete('cascade');
             // $table->foreign('race_id')->references('id')->on('races')->onDelete('set null');
         });
 

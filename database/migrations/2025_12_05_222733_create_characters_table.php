@@ -17,6 +17,9 @@ return new class extends Migration
             $table->tinyInteger('level')->unsigned()->default(1);
             $table->unsignedBigInteger('class_id')->nullable();
             $table->unsignedBigInteger('param_id')->nullable();
+            $table->unsignedBigInteger('gamer_id')->nullable();
+            $table->unsignedBigInteger('background_id')->nullable();
+            $table->unsignedBigInteger('race_id')->nullable();
             
             // Здоровье
             $table->smallInteger('max_hp')->unsigned();
